@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-11-16T15:48:51.808Z",
-  "commit": "43dcf8c",
+  "generatedAt": "2026-11-23T18:10:01.181Z",
+  "commit": "fb64e7b",
   "headline": {
     "linesTsJs": 93982,
     "tests": 2435,
-    "lineCoveragePct": 90.21,
-    "commits": 1273,
-    "ageDays": 157,
+    "lineCoveragePct": 90.3,
+    "commits": 1274,
+    "ageDays": 164,
     "trackedFiles": 645,
     "featureManualPct": 100,
     "featureBookPct": 96.1,
@@ -41,50 +41,50 @@
   ],
   "coverage": {
     "lines": {
-      "pct": 90.21,
-      "covered": 35879,
+      "pct": 90.3,
+      "covered": 35913,
       "total": 39769
     },
     "statements": {
-      "pct": 90.21,
-      "covered": 35879,
+      "pct": 90.3,
+      "covered": 35913,
       "total": 39769
     },
     "functions": {
-      "pct": 79.05,
-      "covered": 2121,
+      "pct": 79.09,
+      "covered": 2122,
       "total": 2683
     },
     "branches": {
-      "pct": 86.47,
-      "covered": 10213,
-      "total": 11811
+      "pct": 86.43,
+      "covered": 10210,
+      "total": 11812
     }
   },
   "tests": {
     "unit": 2435,
     "e2e": 0,
-    "durationMs": 115014,
+    "durationMs": 99116,
     "slowest": [
       {
         "file": "test/flowmindmap.test.tsx",
-        "ms": 26583
+        "ms": 23928
       },
       {
         "file": "test/app-integration.test.tsx",
-        "ms": 19424
+        "ms": 17548
       },
       {
         "file": "test/panels.test.tsx",
-        "ms": 8941
+        "ms": 7532
       },
       {
         "file": "test/toolbar.test.tsx",
-        "ms": 7286
+        "ms": 6971
       },
       {
         "file": "test/book-build.test.ts",
-        "ms": 4951
+        "ms": 4390
       }
     ]
   },
@@ -127,10 +127,6 @@
     "mutationScore": null,
     "leastCovered": [
       {
-        "file": "components/RecoveryDialog.tsx",
-        "pct": 0
-      },
-      {
         "file": "io/ithoughts.worker.ts",
         "pct": 0
       },
@@ -145,6 +141,10 @@
       {
         "file": "mindmap/flow/ShapeLayer.tsx",
         "pct": 20.33
+      },
+      {
+        "file": "components/start/useLibrary.ts",
+        "pct": 40.47
       }
     ],
     "churnHotspots": [
@@ -172,7 +172,7 @@
     "risky": [
       {
         "file": "App.tsx",
-        "pct": 57.53,
+        "pct": 57.33,
         "commits": 7
       }
     ]
@@ -330,9 +330,9 @@
   },
   "git": {
     "born": "2026-06-11T20:30:20+02:00",
-    "ageDays": 157,
-    "commits": 1273,
-    "commits7d": 1,
+    "ageDays": 164,
+    "commits": 1274,
+    "commits7d": 0,
     "authors": [
       {
         "name": "Dann Bleeker Pedersen",
@@ -340,7 +340,7 @@
       },
       {
         "name": "github-actions[bot]",
-        "count": 574
+        "count": 575
       },
       {
         "name": "Claude",
@@ -352,8 +352,8 @@
       }
     ],
     "churn30d": {
-      "added": 416,
-      "removed": 204
+      "added": 162,
+      "removed": 118
     },
     "changelogEntries": 462
   }
