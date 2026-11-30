@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-11-23T18:10:01.181Z",
-  "commit": "fb64e7b",
+  "generatedAt": "2026-11-30T19:13:47.790Z",
+  "commit": "6617a23",
   "headline": {
     "linesTsJs": 93982,
     "tests": 2435,
-    "lineCoveragePct": 90.3,
-    "commits": 1274,
-    "ageDays": 164,
+    "lineCoveragePct": 90.35,
+    "commits": 1275,
+    "ageDays": 172,
     "trackedFiles": 645,
     "featureManualPct": 100,
     "featureBookPct": 96.1,
@@ -41,13 +41,13 @@
   ],
   "coverage": {
     "lines": {
-      "pct": 90.3,
-      "covered": 35913,
+      "pct": 90.35,
+      "covered": 35933,
       "total": 39769
     },
     "statements": {
-      "pct": 90.3,
-      "covered": 35913,
+      "pct": 90.35,
+      "covered": 35933,
       "total": 39769
     },
     "functions": {
@@ -56,35 +56,35 @@
       "total": 2683
     },
     "branches": {
-      "pct": 86.43,
-      "covered": 10210,
-      "total": 11812
+      "pct": 86.48,
+      "covered": 10219,
+      "total": 11816
     }
   },
   "tests": {
     "unit": 2435,
     "e2e": 0,
-    "durationMs": 99116,
+    "durationMs": 89928,
     "slowest": [
       {
         "file": "test/flowmindmap.test.tsx",
-        "ms": 23928
+        "ms": 20478
       },
       {
         "file": "test/app-integration.test.tsx",
-        "ms": 17548
+        "ms": 14630
       },
       {
         "file": "test/panels.test.tsx",
-        "ms": 7532
+        "ms": 6251
       },
       {
         "file": "test/toolbar.test.tsx",
-        "ms": 6971
+        "ms": 5689
       },
       {
         "file": "test/book-build.test.ts",
-        "ms": 4390
+        "ms": 3597
       }
     ]
   },
@@ -172,7 +172,7 @@
     "risky": [
       {
         "file": "App.tsx",
-        "pct": 57.33,
+        "pct": 58.03,
         "commits": 7
       }
     ]
@@ -330,8 +330,8 @@
   },
   "git": {
     "born": "2026-06-11T20:30:20+02:00",
-    "ageDays": 164,
-    "commits": 1274,
+    "ageDays": 172,
+    "commits": 1275,
     "commits7d": 0,
     "authors": [
       {
@@ -340,7 +340,7 @@
       },
       {
         "name": "github-actions[bot]",
-        "count": 575
+        "count": 576
       },
       {
         "name": "Claude",
@@ -352,8 +352,8 @@
       }
     ],
     "churn30d": {
-      "added": 162,
-      "removed": 118
+      "added": 149,
+      "removed": 110
     },
     "changelogEntries": 462
   }
