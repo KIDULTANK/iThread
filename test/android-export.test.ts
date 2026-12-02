@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { saveAndroidBlob } from "../src/io/androidDownload";
+import { saveTabletBlob } from "../src/io/androidDownload";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -12,7 +12,7 @@ describe("Android document exports", () => {
     const saveFile = vi.fn(async () => true);
     Object.defineProperty(window, "iThreadAndroid", { configurable: true, value: { saveFile } });
     const blob = new Blob([new Uint8Array([0, 128, 255])], { type: "application/octet-stream" });
-    await saveAndroidBlob(blob, "测试.itmz");
+    await saveTabletBlob(blob, "测试.itmz");
     expect(saveFile).toHaveBeenCalledWith({
       filename: "测试.itmz",
       mime: "application/octet-stream",
@@ -25,7 +25,7 @@ describe("Android document exports", () => {
       configurable: true,
       value: { saveFile: async () => false },
     });
-    expect(await saveAndroidBlob(new Blob([]), "empty.ithread")).toBe(false);
+    expect(await saveTabletBlob(new Blob([]), "empty.ithread")).toBe(false);
     expect(alert).not.toHaveBeenCalled();
   });
   it.each(["error", "abort"])("does not open a picker after a reader %s", async (kind) => {
@@ -35,14 +35,14 @@ describe("Android document exports", () => {
     vi.spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(function (this: FileReader) {
       this.dispatchEvent(new Event(kind));
     });
-    expect(await saveAndroidBlob(new Blob(["sample"]), "sample.ithread")).toBe(false);
+    expect(await saveTabletBlob(new Blob(["sample"]), "sample.ithread")).toBe(false);
     expect(saveFile).not.toHaveBeenCalled();
     expect(alert).toHaveBeenCalledOnce();
   });
   it("reports oversized exports before allocating a base64 payload", async () => {
     const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
     const arrayBuffer = vi.fn();
-    await saveAndroidBlob(
+    await saveTabletBlob(
       { size: 17 * 1024 * 1024, arrayBuffer } as unknown as Blob,
       "huge.ithread",
     );

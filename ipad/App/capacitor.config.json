@@ -1,0 +1,9 @@
+{
+  "appId": "com.ithread.ipad.preview",
+  "appName": "iThread",
+  "webDir": "public",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false
+  }
+}

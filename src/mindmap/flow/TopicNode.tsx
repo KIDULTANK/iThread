@@ -800,7 +800,7 @@ function TopicNodeImpl({ id, data, selected, dragging }: NodeProps<TopicNodeT>) 
         editing?.dropMarker(id, marker);
       }}
     >
-      {isEditing && window.iThreadAndroid ? (
+      {isEditing && (window.iThreadAndroid || import.meta.env.MODE === "ipad") ? (
         <AndroidEditActions
           composing={composing}
           onDone={() => finishEdit(true)}

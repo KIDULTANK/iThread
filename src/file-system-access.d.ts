@@ -99,6 +99,15 @@ interface IThreadDesktopBridge {
 }
 
 interface Window {
+  readonly Capacitor?: {
+    Plugins?: {
+      IThreadFiles?: {
+        saveFile(input: { filename: string; mime: string; base64: string }): Promise<{
+          saved: boolean;
+        }>;
+      };
+    };
+  };
   readonly iThreadAndroid?: Pick<
     IThreadDesktopBridge,
     "syncConnect" | "syncRequest" | "syncDisconnect"

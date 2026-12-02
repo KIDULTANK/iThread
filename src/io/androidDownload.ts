@@ -4,11 +4,11 @@ registerMessages("en", {
   "android.exportFailed": "Export failed; your local map is still saved. {error}",
 });
 
-/** Android exports use the system document picker, not an unsupported WebView blob download. */
-export async function saveAndroidBlob(blob: Blob, filename: string): Promise<boolean> {
+/** Tablet exports use the system document picker. */
+export async function saveTabletBlob(blob: Blob, filename: string): Promise<boolean> {
   try {
     if (blob.size > 16 * 1024 * 1024)
-      throw new Error("Export exceeds the 16 MiB Android preview limit");
+      throw new Error("Export exceeds the 16 MiB tablet preview limit");
     // Let the browser's asynchronous reader produce the payload instead of running a large
     // byte-to-character loop on the editor's JavaScript thread.
     const base64 = await new Promise<string>((resolve, reject) => {
@@ -23,12 +23,15 @@ export async function saveAndroidBlob(blob: Blob, filename: string): Promise<boo
       reader.onabort = () => reject(new Error("Export cancelled"));
       reader.readAsDataURL(blob);
     });
-    if (!window.iThreadAndroid) throw new Error("Android export unavailable");
-    return await window.iThreadAndroid.saveFile({
+    const input = {
       filename,
       mime: blob.type || "application/octet-stream",
       base64,
-    });
+    };
+    if (window.iThreadAndroid) return await window.iThreadAndroid.saveFile(input);
+    const files = window.Capacitor?.Plugins?.IThreadFiles;
+    if (!files) throw new Error("Native export is unavailable");
+    return (await files.saveFile(input)).saved;
   } catch (error) {
     window.alert(t("android.exportFailed", { error: String(error) }));
     return false;
