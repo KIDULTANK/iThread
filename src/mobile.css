@@ -145,6 +145,19 @@
   user-select: none;
 }
 
+html[data-platform="ipad"] body {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+html[data-platform="ipad"] .mm-topbar-row1 {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 48px;
+  padding-block: 6px;
+}
+
 /* Android tablets keep the desktop canvas and navigation, with finger-sized chrome. This does not
    enlarge topic collapse/progress icons or add floating insertion buttons to the map. */
 html[data-platform="android"] .mm-tbtn,

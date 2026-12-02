@@ -27,6 +27,13 @@ extension EditorViewController {
                 try await waitFor("imported branch", """
                     Array.from(document.querySelectorAll('.react-flow__node')).some(n => n.textContent.includes('子主题'))
                     """)
+                try await waitFor("status bar clearance and visible toolbar", """
+                    (() => {
+                      const row = document.querySelector('.mm-topbar-row1');
+                      return parseFloat(getComputedStyle(document.body).paddingTop) > 0
+                        && row && row.scrollWidth <= row.clientWidth;
+                    })()
+                    """)
                 _ = try await webView?.evaluateJavaScript("""
                     window.ithreadSmokeSaved = 'pending';
                     Capacitor.Plugins.IThreadFiles.saveFile({
@@ -47,7 +54,7 @@ extension EditorViewController {
                 picker.delegate?.documentPickerWasCancelled?(picker)
                 await picker.dismiss(animated: false)
                 try await waitFor("cancelled native export", "window.ithreadSmokeSaved === false")
-                report = "PASS: bundled editor launched, imported a Chinese FreeMind topic, and presented the Files export picker."
+                report = "PASS: bundled editor launched, imported a Chinese FreeMind topic, fit the toolbar in the safe area, and presented the Files export picker."
             } catch {
                 report = "FAIL: \(error) on \(webView?.url?.absoluteString ?? "unknown page")"
             }

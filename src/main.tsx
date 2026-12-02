@@ -13,6 +13,10 @@ import "./mobile.css";
 // having imported the barrel. It re-resolves to the same value; `initLocale` is idempotent.
 initLocale();
 
+if (import.meta.env.MODE === "ipad") {
+  document.documentElement.dataset.platform = "ipad";
+}
+
 // StrictMode intentionally omitted: its double-invoked effects re-init the canvas
 // engine instance, which muddies headless screenshots used for verification.
 async function start(): Promise<void> {
