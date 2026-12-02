@@ -5,7 +5,9 @@ import UIKit
 final class IThreadFilesPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     let identifier = "IThreadFilesPlugin"
     let jsName = "IThreadFiles"
-    let pluginMethods = [CAPPluginMethod(name: "saveFile", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "saveFile", returnType: CAPPluginReturnPromise)
+    ]
     private let maxBytes = 16 * 1024 * 1024
     private var pending: (call: CAPPluginCall, directory: URL)?
 
