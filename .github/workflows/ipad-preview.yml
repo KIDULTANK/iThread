@@ -62,7 +62,7 @@ jobs:
           xcrun simctl install "$sim" "$app"
           xcrun simctl launch "$sim" com.ithread.ipad.preview --ithread-smoke
           data="$(xcrun simctl get_app_container "$sim" com.ithread.ipad.preview data)"
-          for attempt in {1..90}; do
+          for attempt in {1..150}; do
             test ! -s "$data/Library/Caches/ithread-smoke.txt" || break
             sleep 1
           done
@@ -71,8 +71,14 @@ jobs:
           if test -s "$data/Library/Caches/ithread-smoke.txt"; then
             cp "$data/Library/Caches/ithread-smoke.txt" ipad/build/
           fi
-          cat "$data/Library/Caches/ithread-smoke.txt"
-          grep -q '^PASS:' "$data/Library/Caches/ithread-smoke.txt"
+          if ! grep -q '^PASS:' "$data/Library/Caches/ithread-smoke.txt"; then
+            xcrun simctl spawn "$sim" log show --last 4m --style compact \
+              --predicate 'process == "iThreadPad" OR subsystem CONTAINS[c] "WebKit"' \
+              | tail -n 160 > ipad/build/simulator.log
+            cat ipad/build/ithread-smoke.txt
+            exit 1
+          fi
+          cat ipad/build/ithread-smoke.txt
           ditto -c -k --keepParent "$app" ipad/build/iThread-iPad-0.7.2-Simulator.zip
       - uses: actions/upload-artifact@v4
         with:

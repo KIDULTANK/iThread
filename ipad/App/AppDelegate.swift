@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import WebKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {}
@@ -26,6 +27,14 @@ final class EditorViewController: CAPBridgeViewController {
     }
 
     #if targetEnvironment(simulator)
+    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let configuration = super.webViewConfiguration(for: instanceConfiguration)
+        if ProcessInfo.processInfo.arguments.contains("--ithread-smoke") {
+            configuration.userContentController.addUserScript(makeEditorSmokeDiagnostics())
+        }
+        return configuration
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if !smokeStarted && ProcessInfo.processInfo.arguments.contains("--ithread-smoke") {

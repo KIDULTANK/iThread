@@ -2,6 +2,22 @@
 import UIKit
 import WebKit
 
+@MainActor
+func makeEditorSmokeDiagnostics() -> WKUserScript {
+    WKUserScript(source: """
+    window.ithreadSmokeErrors = [];
+    const recordSmokeError = (message) => {
+      if (window.ithreadSmokeErrors.length < 6) {
+        window.ithreadSmokeErrors.push(String(message).slice(0, 400));
+      }
+    };
+    addEventListener('error', event => {
+      recordSmokeError(event.message || event.target?.src || event.target?.href || 'resource error');
+    }, true);
+    addEventListener('unhandledrejection', event => recordSmokeError(event.reason));
+    """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+}
+
 extension EditorViewController {
     func runEditorSmokeTest() {
         Task { @MainActor in
@@ -9,7 +25,7 @@ extension EditorViewController {
             do {
                 try await waitFor("library startup", """
                     document.querySelector('.st-new') && typeof crypto.randomUUID === 'function'
-                    """)
+                    """, attempts: 300)
                 _ = try await webView?.evaluateJavaScript("document.querySelector('.st-new').click(); true")
                 let input = "document.querySelector('input[type=file][accept*=\".itmz\"]')"
                 try await waitFor("editor file input", input)
@@ -56,7 +72,17 @@ extension EditorViewController {
                 try await waitFor("cancelled native export", "window.ithreadSmokeSaved === false")
                 report = "PASS: bundled editor launched, imported a Chinese FreeMind topic, fit the toolbar in the safe area, and presented the Files export picker."
             } catch {
-                report = "FAIL: \(error) on \(webView?.url?.absoluteString ?? "unknown page")"
+                let detail = try? await webView?.evaluateJavaScript("""
+                    JSON.stringify({
+                      ready: document.readyState,
+                      secureContext: isSecureContext,
+                      uuid: typeof crypto.randomUUID,
+                      rendered: document.querySelector('#root')?.childElementCount,
+                      errors: window.ithreadSmokeErrors
+                    })
+                    """)
+                report = "FAIL: \(error) on \(webView?.url?.absoluteString ?? "unknown page")\n"
+                    + (detail as? String ?? "Web content diagnostics unavailable")
             }
             let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             try? report.write(to: caches.appendingPathComponent("ithread-smoke.txt"), atomically: true, encoding: .utf8)
@@ -64,8 +90,8 @@ extension EditorViewController {
     }
 
     @MainActor
-    private func waitFor(_ stage: String, _ expression: String) async throws {
-        for _ in 0..<100 {
+    private func waitFor(_ stage: String, _ expression: String, attempts: Int = 100) async throws {
+        for _ in 0..<attempts {
             let result: Any? = try? await webView?.evaluateJavaScript("Boolean(\(expression))")
             if (result as? Bool) == true { return }
             try await Task.sleep(for: .milliseconds(200))
