@@ -1,7 +1,7 @@
 const path = require("node:path");
 
 const NATIVE_EXTENSIONS = ["ithread", "mmst", "json"];
-const IMPORT_EXTENSIONS = ["itmz", "md", "markdown", "mmap", "mmp"];
+const IMPORT_EXTENSIONS = ["itmz", "md", "markdown", "mmap", "mmp", "mm"];
 
 function isOpenableFile(filePath) {
   return (
@@ -35,6 +35,10 @@ function openFileFilters(locale) {
     {
       name: zh ? "MindManager 导图（导入）" : "MindManager maps (import)",
       extensions: ["mmap", "mmp"],
+    },
+    {
+      name: zh ? "FreeMind／幕布导图（导入）" : "FreeMind / Mubu maps (import)",
+      extensions: ["mm"],
     },
   ];
 }

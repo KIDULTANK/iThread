@@ -4,9 +4,8 @@ import { type Catalogue, registerMessages } from "../i18n/registry";
 export const SETTINGS_EN = {
   "android.exportFailed": "Export failed; your local map is still saved. {error}",
   "sync.historyHelp":
-    "Nutstore uses immutable history revisions in the Windows desktop app. Each edit adds cloud storage use. The web app requires a server that permits browser cross-origin access.",
-  "sync.desktopRequired":
-    "Nutstore sync requires a supported iThread Windows or Android client; this browser or older build cannot connect directly.",
+    "Nutstore uses immutable history revisions. Each edit adds cloud storage use. The web app requires a server that permits browser cross-origin access.",
+  "sync.desktopRequired": "Nutstore sync requires a supported iThread desktop or Android app.",
   "sync.androidProvider":
     "The Android preview currently supports only a dedicated Nutstore WebDAV directory.",
   "sync.legacyFormat":

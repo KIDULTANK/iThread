@@ -11,7 +11,7 @@ const desktopDir = fileURLToPath(new URL("../desktop/", import.meta.url));
 const source = readFileSync(join(desktopDir, "main.cjs"), "utf8");
 type Handler = (...args: unknown[]) => Promise<unknown>;
 
-async function shellHarness() {
+async function shellHarness(platform = "win32") {
   const handlers = new Map<string, Handler>();
   const app = Object.assign(new EventEmitter(), {
     setName: vi.fn(),
@@ -60,6 +60,7 @@ async function shellHarness() {
     dialog,
     net,
     shell: { openExternal: vi.fn() },
+    Menu: { setApplicationMenu: vi.fn(), buildFromTemplate: vi.fn() },
     ipcMain: { handle: (name: string, handler: Handler) => handlers.set(name, handler) },
     screen: {
       getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
@@ -68,7 +69,7 @@ async function shellHarness() {
   };
   runInNewContext(source, {
     __dirname: desktopDir,
-    process: { argv: ["iThread.exe"] },
+    process: { argv: ["iThread"], platform, arch: "x64" },
     Buffer,
     URL,
     AbortSignal,
@@ -97,7 +98,7 @@ async function shellHarness() {
     if (!handler) throw new Error(`Missing handler ${name}`);
     return handler({}, ...args);
   };
-  return { windows, invoke, dialog, fs, net, rememberWindowState };
+  return { app, windows, invoke, dialog, fs, net, rememberWindowState };
 }
 
 describe("Windows main-process wiring", () => {
@@ -113,7 +114,7 @@ describe("Windows main-process wiring", () => {
     expect(windows[0].maximize).toHaveBeenCalledOnce();
     expect(rememberWindowState).toHaveBeenCalledOnce();
   });
-  it.each(["法学.itmz", "计划.md", "计划.MARKDOWN"])(
+  it.each(["法学.itmz", "计划.md", "计划.MARKDOWN", "幕布.mm"])(
     "the native picker returns %s read-only with opaque tokens",
     async (name) => {
       const { invoke, dialog, fs } = await shellHarness();
@@ -160,4 +161,23 @@ describe("Windows main-process wiring", () => {
     expect(await invoke("open-file-dialog")).toBeNull();
     expect(fs.readFile).not.toHaveBeenCalled();
   });
+});
+
+it("opens a Finder document after the last macOS window has closed", async () => {
+  const { app, windows } = await shellHarness("darwin");
+  windows[0].emit("closed");
+  app.emit("window-all-closed");
+  expect(app.quit).not.toHaveBeenCalled();
+  const event = { preventDefault: vi.fn() };
+  app.emit("open-file", event, "/tmp/Finder.ithread");
+  expect(event.preventDefault).toHaveBeenCalledOnce();
+  expect(windows).toHaveLength(2);
+  expect(windows[1].webContents.send).not.toHaveBeenCalled();
+  windows[1].webContents.emit("did-finish-load");
+  await vi.waitFor(() =>
+    expect(windows[1].webContents.send).toHaveBeenCalledWith(
+      "ithread:open-file",
+      expect.objectContaining({ name: "Finder.ithread", writable: true }),
+    ),
+  );
 });

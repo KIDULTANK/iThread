@@ -24,6 +24,7 @@
     "desktop:portable": "pnpm build && electron-builder --win portable --x64 --publish never",
     "desktop:installer": "pnpm build && electron-builder --win nsis --x64 --publish never",
     "desktop:dist": "pnpm build && electron-builder --win portable nsis --x64 --publish never",
+    "desktop:mac": "pnpm build && electron-builder --mac dmg --publish never -c.directories.output=release/mac",
     "android:prepare": "vite build --mode android && node scripts/android-prepare.mjs",
     "android:apk": "pnpm android:prepare && gradle -p android assembleDebug",
     "preview": "vite preview",
@@ -118,6 +119,15 @@
           "arch": ["x64"]
         }
       ]
+    },
+    "mac": {
+      "artifactName": "iThread-${version}-macOS-${arch}.dmg",
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "minimumSystemVersion": "13.0.0",
+      "identity": "-",
+      "notarize": false,
+      "target": ["dmg"]
     },
     "portable": {
       "artifactName": "iThread-${version}-Windows-x64-Portable.${ext}"

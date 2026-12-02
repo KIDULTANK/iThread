@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, net, screen, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell } = require("electron");
 const { readFile, stat, writeFile } = require("node:fs/promises");
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
@@ -18,11 +18,14 @@ const APP_ORIGIN = "file://";
 const RELEASES_URL = "https://github.com/KIDULTANK/iThread/releases";
 const RELEASES_API = "https://api.github.com/repos/KIDULTANK/iThread/releases?per_page=20";
 const MAX_OPEN_BYTES = 128 * 1024 * 1024;
+const isMac = process.platform === "darwin";
 
 app.setName("iThread");
-app.setAppUserModelId(APP_ID);
+if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 
 let mainWindow = null;
+let loadedWindow = null;
+let desktopReady = false;
 let pendingOpenPath = null;
 let cliBridgeServer = null;
 const boundFiles = new Map();
@@ -32,17 +35,56 @@ function requestedFile(argv) {
 }
 
 async function sendOpenFile(filePath) {
-  if (!mainWindow || mainWindow.isDestroyed()) {
+  if (!isOpenableFile(filePath)) return;
+  const window = mainWindow;
+  if (!window || window !== loadedWindow || window.isDestroyed()) {
     pendingOpenPath = filePath;
+    if (desktopReady && !window) createWindow();
     return;
   }
   try {
     const payload = await bindFile(filePath);
     if (!payload) return;
-    mainWindow.webContents.send("ithread:open-file", payload);
+    if (!window.isDestroyed()) window.webContents.send("ithread:open-file", payload);
   } catch {
     // A stale shortcut or missing file must not prevent the application from opening normally.
   }
+}
+
+async function pickOpenFile() {
+  const options = {
+    properties: ["openFile"],
+    filters: openFileFilters(selectSystemLocale(app.getPreferredSystemLanguages())),
+  };
+  const result = mainWindow
+    ? await dialog.showOpenDialog(mainWindow, options)
+    : await dialog.showOpenDialog(options);
+  return result.canceled ? null : (result.filePaths[0] ?? null);
+}
+
+function installMacMenu() {
+  const zh = selectSystemLocale(app.getPreferredSystemLanguages()) === "zh-CN";
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: "appMenu" },
+      {
+        label: zh ? "文件" : "File",
+        submenu: [
+          {
+            label: zh ? "打开…" : "Open…",
+            accelerator: "Command+O",
+            click: async () => {
+              const filePath = await pickOpenFile();
+              if (filePath) await sendOpenFile(filePath);
+            },
+          },
+          { role: "close" },
+        ],
+      },
+      { role: "editMenu" },
+      { role: "windowMenu" },
+    ]),
+  );
 }
 
 async function bindFile(filePath) {
@@ -102,7 +144,9 @@ function createWindow() {
     window.show();
     window.focus();
   });
-  window.webContents.once("did-finish-load", () => {
+  window.webContents.on("did-finish-load", () => {
+    if (mainWindow !== window) return;
+    loadedWindow = window;
     if (!pendingOpenPath) return;
     const filePath = pendingOpenPath;
     pendingOpenPath = null;
@@ -110,6 +154,7 @@ function createWindow() {
   });
   window.on("closed", () => {
     if (mainWindow === window) mainWindow = null;
+    if (loadedWindow === window) loadedWindow = null;
   });
   const syncOwner = window.webContents.id;
   window.webContents.once("destroyed", () => syncTransport.closeOwner(syncOwner));
@@ -170,7 +215,7 @@ else {
         });
         if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
         const releases = await response.json();
-        return desktopUpdate(releases, app.getVersion());
+        return desktopUpdate(releases, app.getVersion(), process.platform, process.arch);
       } catch {
         return { status: "unavailable", currentVersion: app.getVersion(), url: RELEASES_URL };
       }
@@ -184,20 +229,20 @@ else {
       return true;
     });
     ipcMain.handle("ithread:open-file-dialog", async () => {
-      const result = await dialog.showOpenDialog(mainWindow, {
-        properties: ["openFile"],
-        filters: openFileFilters(selectSystemLocale(app.getPreferredSystemLanguages())),
-      });
-      return result.canceled || !result.filePaths[0] ? null : bindFile(result.filePaths[0]);
+      const filePath = await pickOpenFile();
+      return filePath ? bindFile(filePath) : null;
     });
     ipcMain.handle("ithread:save-file-dialog", async (_event, suggestedName, contents) => {
       if (typeof contents !== "string" || Buffer.byteLength(contents, "utf8") > MAX_OPEN_BYTES) {
         throw new Error("Invalid file contents");
       }
-      const result = await dialog.showSaveDialog(mainWindow, {
+      const options = {
         defaultPath: typeof suggestedName === "string" ? suggestedName : "map.ithread",
         filters: [{ name: "iThread map", extensions: ["ithread"] }],
-      });
+      };
+      const result = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options);
       if (result.canceled || !result.filePath) return null;
       const filePath = path.extname(result.filePath)
         ? result.filePath
@@ -243,6 +288,8 @@ else {
       return true;
     });
 
+    if (isMac) installMacMenu();
+    desktopReady = true;
     createWindow();
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -250,7 +297,7 @@ else {
   });
 
   app.on("window-all-closed", () => {
-    app.quit();
+    if (!isMac) app.quit();
   });
   app.on("before-quit", () => {
     syncTransport.dispose();

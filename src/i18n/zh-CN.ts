@@ -8,9 +8,8 @@ export const ZH_CN: Catalogue = {
   "panel.done": "完成",
   "android.exportFailed": "导出失败，本机导图仍保留。{error}",
   "sync.historyHelp":
-    "坚果云在 Windows 桌面端使用独立历史版本，每次修改会增加云端占用。网页版仍要求服务器允许浏览器跨域访问。",
-  "sync.desktopRequired":
-    "坚果云同步需要支持同步通道的 iThread Windows 或安卓客户端；当前浏览器或旧版程序不能直接连接。",
+    "坚果云使用独立历史版本，每次修改会增加云端占用。网页版仍要求服务器允许浏览器跨域访问。",
+  "sync.desktopRequired": "坚果云同步需要支持同步通道的 iThread 桌面版或安卓版。",
   "sync.androidProvider": "安卓预览版目前仅支持坚果云，请使用专用的坚果云 WebDAV 目录。",
   "sync.legacyFormat": "该导图存在旧协议同步文件。请使用独立测试目录；暂不支持自动迁移同步协议。",
   "sync.historyLimit":

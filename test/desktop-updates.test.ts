@@ -6,12 +6,16 @@ const { desktopUpdate } = require("../desktop/updates.cjs") as {
   desktopUpdate(
     releases: unknown,
     version: string,
+    platform?: string,
+    arch?: string,
   ): { status: string; url: string; latestVersion?: string };
 };
 
-function release(version: string) {
+function release(version: string, arch?: string) {
   const tag = `v${version}`;
-  const name = `iThread-${version}-Windows-x64-Setup.exe`;
+  const name = arch
+    ? `iThread-${version}-macOS-${arch}.dmg`
+    : `iThread-${version}-Windows-x64-Setup.exe`;
   return {
     tag_name: tag,
     draft: false,
@@ -28,6 +32,12 @@ function release(version: string) {
 }
 
 describe("desktop update selection", () => {
+  it("requires a macOS installer for the running architecture", () => {
+    const releases = [release("0.8.0", "arm64"), release("0.9.0", "x64"), release("1.0.0")];
+    expect(desktopUpdate(releases, "0.7.1", "darwin", "arm64").latestVersion).toBe("0.8.0");
+    expect(desktopUpdate(releases, "0.7.1", "darwin", "x64").latestVersion).toBe("0.9.0");
+    expect(desktopUpdate(releases, "0.7.1", "win32", "x64").latestVersion).toBe("1.0.0");
+  });
   it("chooses a downloadable Windows preview and ignores a newer Android dev release", () => {
     const result = desktopUpdate(
       [

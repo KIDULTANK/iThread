@@ -1,0 +1,65 @@
+name: Build macOS preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/macos-preview-20261202]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            cpu: arm64
+          - runner: macos-15-intel
+            arch: x64
+            cpu: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node node_modules/electron/install.js
+      - name: Verify desktop behavior
+        run: |
+          pnpm typecheck
+          pnpm exec vitest run test/desktop-main.test.ts test/desktop-updates.test.ts test/desktop-file-policy.test.ts test/freemind.test.ts --maxWorkers=2 --minWorkers=1
+      - name: Build disk image
+        run: pnpm desktop:mac --${{ matrix.arch }}
+      - name: Verify mounted app and launch a synthetic map
+        env:
+          MAC_CPU: ${{ matrix.cpu }}
+        run: |
+          test "$(uname -m)" = "$MAC_CPU"
+          dmg=(release/mac/*.dmg)
+          hdiutil verify "${dmg[0]}"
+          mount="$RUNNER_TEMP/ithread-image"
+          hdiutil attach "${dmg[0]}" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/iThread.app"
+          test "$(lipo -archs "$app/Contents/MacOS/iThread")" = "$MAC_CPU"
+          test "$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$app/Contents/Info.plist")" = "13.0.0"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleDocumentTypes' "$app/Contents/Info.plist" | grep -q ithread
+          codesign --verify --deep --strict "$app"
+          ditto "$app" "$RUNNER_TEMP/iThread.app"
+          node scripts/check-mac-app.mjs "$RUNNER_TEMP/iThread.app"
+          (cd release/mac && shasum -a 256 ./*.dmg > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iThread-macOS-${{ matrix.arch }}
+          path: |
+            release/mac/*.dmg
+            release/mac/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90

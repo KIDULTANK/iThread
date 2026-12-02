@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
 
 const argv = process.argv.slice(2);
@@ -38,7 +39,7 @@ const help = `iThread CLI (controls the running local app)
   pnpm ithread move --node NODE_ID --parent NODE_ID [--map ID] [--index N]
   pnpm ithread delete --node NODE_ID --confirm [--map ID]
 
-The Windows app is discovered automatically. Development preview options:
+The desktop app is discovered automatically. Development preview options:
   --url http://127.0.0.1:4174  --token TOKEN  --timeout MS  --compact  --include-map`;
 
 function endpoint(baseUrl, token = "") {
@@ -46,7 +47,10 @@ function endpoint(baseUrl, token = "") {
 }
 
 async function discoveryEndpoint() {
-  const appData = process.env.APPDATA;
+  const appData =
+    process.platform === "darwin"
+      ? join(homedir(), "Library", "Application Support")
+      : process.env.APPDATA;
   if (!appData) return null;
   try {
     const discovery = JSON.parse(
@@ -95,7 +99,7 @@ async function connect() {
     }
   }
   throw new Error(
-    `Cannot connect to iThread. Open the Windows app or the local preview first.${
+    `Cannot connect to iThread. Open the desktop app or the local preview first.${
       lastError instanceof Error ? ` (${lastError.message})` : ""
     }`,
   );

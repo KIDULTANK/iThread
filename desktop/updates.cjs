@@ -18,20 +18,23 @@ function compareVersions(left, right) {
   return 0;
 }
 
-function desktopUpdate(releases, currentVersion) {
+function desktopUpdate(releases, currentVersion, platform = "win32", arch = "x64") {
   const unavailable = { status: "unavailable", currentVersion, url: RELEASES_URL };
   if (!Array.isArray(releases) || !versionParts(currentVersion)) return unavailable;
   const available = releases
     .filter((release) => {
       if (!release || release.draft || !versionParts(release.tag_name)) return false;
       const version = release.tag_name.replace(/^v/, "");
+      const names =
+        platform === "darwin"
+          ? [`iThread-${version}-macOS-${arch}.dmg`, `iThread-${version}-macOS-universal.dmg`]
+          : platform === "win32"
+            ? ["Setup", "Portable"].map((kind) => `iThread-${version}-Windows-x64-${kind}.exe`)
+            : [];
       return (
         Array.isArray(release.assets) &&
         release.assets.some((asset) => {
           if (!asset || asset.state !== "uploaded" || !(asset.size > 0)) return false;
-          const names = ["Setup", "Portable"].map(
-            (kind) => `iThread-${version}-Windows-x64-${kind}.exe`,
-          );
           return (
             names.includes(asset.name) &&
             asset.browser_download_url ===
