@@ -32,4 +32,11 @@ contextBridge.exposeInMainWorld("iThreadDesktop", {
     for (const payload of pendingFiles.splice(0)) listener(payload);
     return () => listeners.delete(listener);
   },
+  onMenuCommand: (listener) => {
+    const receive = (_event, command) => {
+      if (["save", "save-as", "settings"].includes(command)) listener(command);
+    };
+    ipcRenderer.on("ithread:menu-command", receive);
+    return () => ipcRenderer.removeListener("ithread:menu-command", receive);
+  },
 });

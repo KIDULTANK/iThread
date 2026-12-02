@@ -261,6 +261,8 @@ export function App() {
   // Flips true once the boot effect has decided the initial map/view, so the URL ?map= sync doesn't
   // write the pre-boot sampleDoc placeholder before boot has read the deep-link.
   const booted = useRef(false);
+  const [desktopOpenReady, setDesktopOpenReady] = useState(false);
+  const desktopOpenQueue = useRef(Promise.resolve());
   const [maps, setMaps] = useState<MapSummary[]>([]);
   // Start screen vs editor. Default to the editor so a returning user's last map restores without a
   // flash; the boot effect flips to "start" only when there's no map to restore (first run / empty
@@ -900,6 +902,15 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [view, saveFile, saveFileAs, openFile]);
 
+  useEffect(
+    () =>
+      window.iThreadDesktop?.onMenuCommand?.((command) => {
+        if (command === "settings") setSettingsOpen(true);
+        else if (view === "editor") void (command === "save-as" ? saveFileAs() : saveFile());
+      }),
+    [view, saveFile, saveFileAs],
+  );
+
   // File-association launch (installed PWA, Windows/ChromeOS): when the app is opened by double-clicking
   // an `.ithread`/legacy `.mmst`, the OS hands us file handles here. See Vite `file_handlers`.
   useEffect(() => {
@@ -1025,25 +1036,23 @@ export function App() {
     }
   }
 
-  // The desktop shell queues a double-clicked file until this listener is ready.
-  // Importing creates an independent library copy; it does not silently overwrite the source file.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: register once; processFiles reads live refs.
+  // Restore the previous session before accepting system file events. Process each file in
+  // order so a slow parser cannot replace a document that the user opened after it.
   useEffect(() => {
     const desktop = window.iThreadDesktop;
-    if (!desktop) return;
+    if (!desktop || !desktopOpenReady) return;
     return desktop.onOpenFile((payload) => {
-      void (async () => {
-        if (payload.writable && isNativeExt(payload.name)) {
+      desktopOpenQueue.current = desktopOpenQueue.current
+        .then(async () => {
           const { createDesktopFileHandle } = await import("./io/desktopFileHandle");
           const handle = createDesktopFileHandle(payload, desktop);
-          await adoptOpenedFile(await readMapFromHandle(handle), handle);
-          return;
-        }
-        await processFiles([new File([new Uint8Array(payload.bytes)], payload.name)]);
-        setView("editor");
-      })().catch((error) => setError(error instanceof Error ? error.message : String(error)));
+          if (payload.writable && isNativeExt(payload.name))
+            await adoptOpenedFile(await readMapFromHandle(handle), handle);
+          else await importForeignFile(handle);
+        })
+        .catch((error) => setError(error instanceof Error ? error.message : String(error)));
     });
-  }, []);
+  }, [desktopOpenReady, adoptOpenedFile, importForeignFile]);
 
   async function handleImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -1376,7 +1385,9 @@ export function App() {
       } else {
         setView("start");
       }
-    })();
+    })().finally(() => {
+      if (!cancelled && window.iThreadDesktop) setDesktopOpenReady(true);
+    });
     return () => {
       cancelled = true;
     };

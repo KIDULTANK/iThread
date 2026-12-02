@@ -95,6 +95,7 @@ interface IThreadDesktopBridge {
   cliNextCommand?(): Promise<Record<string, unknown> | null>;
   cliPostResult?(id: string, payload: unknown): Promise<boolean>;
   onOpenFile(listener: (payload: DesktopOpenFilePayload) => void): () => void;
+  onMenuCommand?(listener: (command: "save" | "save-as" | "settings") => void): () => void;
 }
 
 interface Window {

@@ -38,6 +38,7 @@ async function shellHarness(platform = "win32") {
     show = vi.fn();
     focus = vi.fn();
     maximize = vi.fn();
+    isMinimized = () => false;
     isDestroyed = () => false;
     static getAllWindows() {
       return windows;
@@ -170,14 +171,20 @@ it("opens a Finder document after the last macOS window has closed", async () =>
   expect(app.quit).not.toHaveBeenCalled();
   const event = { preventDefault: vi.fn() };
   app.emit("open-file", event, "/tmp/Finder.ithread");
-  expect(event.preventDefault).toHaveBeenCalledOnce();
+  app.emit("open-file", event, "/tmp/Second.mm");
+  expect(event.preventDefault).toHaveBeenCalledTimes(2);
   expect(windows).toHaveLength(2);
   expect(windows[1].webContents.send).not.toHaveBeenCalled();
   windows[1].webContents.emit("did-finish-load");
-  await vi.waitFor(() =>
-    expect(windows[1].webContents.send).toHaveBeenCalledWith(
-      "ithread:open-file",
-      expect.objectContaining({ name: "Finder.ithread", writable: true }),
-    ),
+  await vi.waitFor(() => expect(windows[1].webContents.send).toHaveBeenCalledTimes(2));
+  expect(windows[1].webContents.send).toHaveBeenNthCalledWith(
+    1,
+    "ithread:open-file",
+    expect.objectContaining({ name: "Finder.ithread", writable: true }),
+  );
+  expect(windows[1].webContents.send).toHaveBeenNthCalledWith(
+    2,
+    "ithread:open-file",
+    expect.objectContaining({ name: "Second.mm", writable: false }),
   );
 });

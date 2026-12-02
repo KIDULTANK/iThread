@@ -26,47 +26,90 @@ if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 let mainWindow = null;
 let loadedWindow = null;
 let desktopReady = false;
-let pendingOpenPath = null;
+const pendingOpenPaths = [];
+let openingFiles = false;
 let cliBridgeServer = null;
 const boundFiles = new Map();
 
-function requestedFile(argv) {
-  return argv.find(isOpenableFile) ?? null;
-}
-
-async function sendOpenFile(filePath) {
-  if (!isOpenableFile(filePath)) return;
-  const window = mainWindow;
-  if (!window || window !== loadedWindow || window.isDestroyed()) {
-    pendingOpenPath = filePath;
-    if (desktopReady && !window) createWindow();
-    return;
-  }
+async function flushOpenFiles() {
+  if (openingFiles) return;
+  openingFiles = true;
   try {
-    const payload = await bindFile(filePath);
-    if (!payload) return;
-    if (!window.isDestroyed()) window.webContents.send("ithread:open-file", payload);
-  } catch {
-    // A stale shortcut or missing file must not prevent the application from opening normally.
+    while (pendingOpenPaths.length && loadedWindow && !loadedWindow.isDestroyed()) {
+      const window = loadedWindow;
+      const filePath = pendingOpenPaths.shift();
+      const payload = await bindFile(filePath);
+      if (!payload) continue;
+      if (loadedWindow !== window || window.isDestroyed()) {
+        pendingOpenPaths.unshift(filePath);
+        boundFiles.delete(payload.token);
+      } else {
+        window.webContents.send("ithread:open-file", payload);
+      }
+    }
+  } finally {
+    openingFiles = false;
   }
 }
 
-async function pickOpenFile() {
+function showMainWindow() {
+  if (!mainWindow && desktopReady) createWindow();
+  if (mainWindow && mainWindow === loadedWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+
+function queueOpenFiles(paths) {
+  const supported = paths.filter(isOpenableFile);
+  if (supported.length === 0) return;
+  pendingOpenPaths.push(...supported);
+  showMainWindow();
+  void flushOpenFiles();
+}
+
+async function pickOpenFiles(multiple = false) {
   const options = {
-    properties: ["openFile"],
+    properties: multiple ? ["openFile", "multiSelections"] : ["openFile"],
     filters: openFileFilters(selectSystemLocale(app.getPreferredSystemLanguages())),
   };
   const result = mainWindow
     ? await dialog.showOpenDialog(mainWindow, options)
     : await dialog.showOpenDialog(options);
-  return result.canceled ? null : (result.filePaths[0] ?? null);
+  return result.canceled ? [] : result.filePaths;
 }
 
 function installMacMenu() {
   const zh = selectSystemLocale(app.getPreferredSystemLanguages()) === "zh-CN";
+  const runCommand = (command) => {
+    if (command !== "settings" && !loadedWindow) return;
+    showMainWindow();
+    const window = mainWindow;
+    if (!window) return;
+    const send = () => window.webContents.send("ithread:menu-command", command);
+    if (window === loadedWindow) send();
+    else window.webContents.once("did-finish-load", send);
+  };
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { role: "appMenu" },
+      {
+        label: "iThread",
+        submenu: [
+          { role: "about" },
+          {
+            label: zh ? "设置…" : "Settings…",
+            accelerator: "Command+,",
+            click: () => runCommand("settings"),
+          },
+          { type: "separator" },
+          { role: "hide" },
+          { role: "hideOthers" },
+          { role: "unhide" },
+          { type: "separator" },
+          { role: "quit" },
+        ],
+      },
       {
         label: zh ? "文件" : "File",
         submenu: [
@@ -74,10 +117,20 @@ function installMacMenu() {
             label: zh ? "打开…" : "Open…",
             accelerator: "Command+O",
             click: async () => {
-              const filePath = await pickOpenFile();
-              if (filePath) await sendOpenFile(filePath);
+              queueOpenFiles(await pickOpenFiles(true));
             },
           },
+          {
+            label: zh ? "保存" : "Save",
+            accelerator: "Command+S",
+            click: () => runCommand("save"),
+          },
+          {
+            label: zh ? "另存为…" : "Save As…",
+            accelerator: "Command+Shift+S",
+            click: () => runCommand("save-as"),
+          },
+          { type: "separator" },
           { role: "close" },
         ],
       },
@@ -147,10 +200,7 @@ function createWindow() {
   window.webContents.on("did-finish-load", () => {
     if (mainWindow !== window) return;
     loadedWindow = window;
-    if (!pendingOpenPath) return;
-    const filePath = pendingOpenPath;
-    pendingOpenPath = null;
-    void sendOpenFile(filePath);
+    void flushOpenFiles();
   });
   window.on("closed", () => {
     if (mainWindow === window) mainWindow = null;
@@ -159,8 +209,11 @@ function createWindow() {
   const syncOwner = window.webContents.id;
   window.webContents.once("destroyed", () => syncTransport.closeOwner(syncOwner));
   window.webContents.on("render-process-gone", () => syncTransport.closeOwner(syncOwner));
-  window.webContents.on("did-start-navigation", (_event, _url, _inPlace, isMainFrame) => {
-    if (isMainFrame) syncTransport.closeOwner(syncOwner);
+  window.webContents.on("did-start-navigation", (_event, _url, inPlace, isMainFrame) => {
+    if (isMainFrame && !inPlace) {
+      if (loadedWindow === window) loadedWindow = null;
+      syncTransport.closeOwner(syncOwner);
+    }
   });
 
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -179,19 +232,14 @@ function createWindow() {
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
 else {
-  pendingOpenPath = requestedFile(process.argv.slice(1));
+  queueOpenFiles(process.argv.slice(1));
   app.on("second-instance", (_event, argv) => {
-    const filePath = requestedFile(argv.slice(1));
-    if (filePath) void sendOpenFile(filePath);
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    }
+    queueOpenFiles(argv.slice(1));
+    showMainWindow();
   });
   app.on("open-file", (event, filePath) => {
     event.preventDefault();
-    void sendOpenFile(filePath);
+    queueOpenFiles([filePath]);
   });
 
   app.whenReady().then(async () => {
@@ -229,7 +277,7 @@ else {
       return true;
     });
     ipcMain.handle("ithread:open-file-dialog", async () => {
-      const filePath = await pickOpenFile();
+      const [filePath] = await pickOpenFiles();
       return filePath ? bindFile(filePath) : null;
     });
     ipcMain.handle("ithread:save-file-dialog", async (_event, suggestedName, contents) => {

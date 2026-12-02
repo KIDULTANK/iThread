@@ -8,6 +8,7 @@ const app = process.argv[2];
 const profile = join(process.env.RUNNER_TEMP, "ithread-macos-smoke");
 const native = join(profile, "Smoke.ithread");
 const imported = join(profile, "幕布样例.mm");
+const second = join(profile, "Second.ithread");
 const marker = "iThread macOS smoke";
 await mkdir(profile);
 await writeFile(
@@ -21,6 +22,15 @@ await writeFile(
 );
 const mm = '<map version="1.0.1"><node TEXT="幕布样例"><node TEXT="子主题"/></node></map>';
 await writeFile(imported, mm);
+await writeFile(
+  second,
+  JSON.stringify({
+    schemaVersion: 1,
+    id: "macos-second",
+    title: "Second map",
+    root: { id: "root", topic: "Second map", children: [] },
+  }),
+);
 
 async function waitFor(label, check) {
   const deadline = Date.now() + 25_000;
@@ -53,24 +63,30 @@ async function request(route, payload) {
   return response.json();
 }
 await waitFor("the offline editor", async () => (await request("status")).appConnected);
-async function activeMap() {
-  const { id } = await request("commands", { action: "getMap" });
+async function callCommand(command) {
+  const { id } = await request("commands", command);
   const { payload } = await waitFor("the document query", async () => {
     const result = await request(`commands/${id}/result`);
     return result.status === "complete" ? result : null;
   });
   assert.equal(payload.ok, true);
-  return payload.result.map;
+  return payload.result;
 }
+
+async function getMap(mapId) {
+  return (await callCommand({ action: "getMap", mapId })).map;
+}
+await waitFor("the Finder document at startup", async () => (await getMap()).root.topic === marker);
+execFileSync("/usr/bin/open", ["-a", app, imported, second]);
 await waitFor(
-  "the Finder document at startup",
-  async () => (await activeMap()).root.topic === marker,
+  "the second Finder document",
+  async () => (await getMap("macos-second")).root.topic === "Second map",
 );
-execFileSync("/usr/bin/open", ["-a", app, imported]);
-await waitFor("the imported FreeMind branch", async () => {
-  const map = await activeMap();
-  return map.root.topic === "幕布样例" && map.root.children[0]?.topic === "子主题";
+const importId = await waitFor("the imported map in the library", async () => {
+  const { maps } = await callCommand({ action: "listMaps" });
+  return maps.find((map) => map.title === "幕布样例")?.id;
 });
+assert.equal((await getMap(importId)).root.children[0]?.topic, "子主题");
 assert.equal(await readFile(imported, "utf8"), mm);
 console.log(
   "Packaged editor opened a native map and imported a FreeMind branch via LaunchServices.",
