@@ -16,6 +16,13 @@ function deniesFallback(url: string): boolean {
 }
 
 describe("PWA navigateFallbackDenylist", () => {
+  it("leaves the tablet preview to its own scope", () => {
+    expect(deniesFallback("/iThread/ipad/")).toBe(true);
+    expect(deniesFallback("/ipad/?map=test")).toBe(true);
+    expect(deniesFallback("/iThread/?map=/ipad/")).toBe(false);
+    expect(deniesFallback("/iThread/")).toBe(false);
+  });
+
   it("lets every served file through to the network", () => {
     const files = [
       "/Thinking-in-Maps.pdf",

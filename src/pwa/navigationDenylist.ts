@@ -11,4 +11,8 @@
 // re-hit this bug. Workbox tests patterns against `pathname + search`, so the
 // leading `[^?]*` keeps the extension match inside the pathname — a dotted
 // query value on an app route (`/?map=Foo.mmst`) still falls back to the shell.
-export const NAVIGATION_FALLBACK_DENYLIST = [/^[^?]*\.[a-z0-9]+(\?|$)/i];
+// Leave the separately installed iPad preview to its own worker.
+export const NAVIGATION_FALLBACK_DENYLIST = [
+  /^[^?]*\/ipad(?:\/|\?|$)/i,
+  /^[^?]*\.[a-z0-9]+(\?|$)/i,
+];
